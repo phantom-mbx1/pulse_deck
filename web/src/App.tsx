@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 
 interface TelemetrySample {
   id: string;
@@ -8,6 +8,7 @@ interface TelemetrySample {
   uptimeSeconds: number;
   cpu: { usagePercent: number; coreCount: number };
   memory: { usedPercent: number; usedBytes: number; totalBytes: number };
+  disk?: { mountPath: string; usedPercent: number; usedBytes: number; totalBytes: number };
 }
 
 interface RuleEvaluationResult {
@@ -80,7 +81,7 @@ export function App() {
           <div className="muted">Local-first telemetry & snapshot inspector</div>
         </div>
         <div className="muted">
-          {latest ? `${latest.hostname} (${latest.platform}) • Uptime ${latest.uptimeSeconds}s` : 'Connecting...'}
+          {latest ? `${latest.hostname} (${latest.platform}) â€¢ Uptime ${latest.uptimeSeconds}s` : 'Connecting...'}
         </div>
       </header>
 
@@ -103,6 +104,19 @@ export function App() {
           <div className="card-label">Saved Snapshots</div>
           <div className="card-value">{snapshots.length}</div>
           <div className="muted">Local SQLite store</div>
+        </div>
+        <div className="card">
+          <div className="card-label">
+            {latest?.disk ? `Disk (${latest.disk.mountPath})` : 'Disk Usage'}
+          </div>
+          <div className="card-value">
+            {latest?.disk ? `${latest.disk.usedPercent}%` : 'N/A'}
+          </div>
+          <div className="muted">
+            {latest?.disk
+              ? `${formatGiB(latest.disk.usedBytes)} / ${formatGiB(latest.disk.totalBytes)}`
+              : 'Unavailable on host'}
+          </div>
         </div>
       </div>
 
@@ -181,7 +195,7 @@ export function App() {
                   <div className="muted">{s.createdAt}</div>
                 </div>
                 <div className="muted">
-                  CPU {s.sample.cpu.usagePercent}% • Mem {s.sample.memory.usedPercent}%
+                  CPU {s.sample.cpu.usagePercent}% â€¢ Mem {s.sample.memory.usedPercent}%
                 </div>
               </div>
             ))

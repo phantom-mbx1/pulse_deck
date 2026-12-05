@@ -27,7 +27,35 @@ async function runCli(): Promise<void> {
     .name('pulsedeck')
     .description('Local-first system & service telemetry inspector')
     .version('0.1.0')
-    .option('--data-dir <path>', 'Custom local data directory');
+    .option('--data-dir <path>', 'Custom local data directory');  program
+    .command('init')
+    .description('Initialize default PulseDeck configuration and local data directory')
+    .option('--force', 'Overwrite existing config file if present')
+    .action(async (opts: { force?: boolean }) => {
+      const globalOpts = program.opts<{ dataDir?: string }>();
+      const config = loadConfig(globalOpts.dataDir);
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+
+      fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
+      const configPath = path.join(path.dirname(config.dbPath), 'config.json');
+
+      if (!fs.existsSync(configPath) || opts.force) {
+        const starterConfig = {
+          host: config.host,
+          port: config.port,
+          retentionHours: config.retentionHours,
+          rules: config.rules,
+        };
+        fs.writeFileSync(configPath, JSON.stringify(starterConfig, null, 2) + '\n', 'utf8');
+        console.log(`Initialized PulseDeck config at ${configPath}`);
+      } else {
+        console.log(`Config already exists at ${configPath} (use --force to overwrite)`);
+      }
+      console.log(`SQLite database path: ${config.dbPath}`);
+      console.log('Run "pulsedeck status" or "pulsedeck serve" to start.');
+    });
+
 
   program
     .command('status')
@@ -306,6 +334,11 @@ async function runCli(): Promise<void> {
           console.log(
             `  Memory % Delta: ${diff.memoryUsedPercentDelta >= 0 ? '+' : ''}${diff.memoryUsedPercentDelta}% (${diff.memoryUsedBytesDelta >= 0 ? '+' : ''}${formatBytes(diff.memoryUsedBytesDelta)})`,
           );
+          if (diff.diskUsedPercentDelta !== undefined) {
+            console.log(
+              `  Disk % Delta: ${diff.diskUsedPercentDelta >= 0 ? '+' : ''}${diff.diskUsedPercentDelta}%`,
+            );
+          }
           console.log(
             `  Uptime Delta: ${diff.uptimeDeltaSeconds >= 0 ? '+' : ''}${diff.uptimeDeltaSeconds}s`,
           );
@@ -315,53 +348,6 @@ async function runCli(): Promise<void> {
       },
     );
   
-  snapshotCmd
-    .command('show <name>')
-    .description('Display full details of a saved snapshot')
-    .option('--json', 'Output JSON')
-    .action((name: string, opts: { json?: boolean }) => {
-      const globalOpts = program.opts<{ dataDir?: string }>();
-      const config = loadConfig(globalOpts.dataDir);
-      const storage = new StorageRepository(config.dbPath);
-
-      try {
-        const trimmed = name.trim();
-        const snap = storage.getSnapshotByName(trimmed);
-        if (!snap) {
-          throw new Error(`Snapshot "${trimmed}" not found.`);
-        }
-
-        if (opts.json) {
-          console.log(JSON.stringify(snap, null, 2));
-          return;
-        }
-
-        console.log(`Snapshot: ${snap.name}`);
-        console.log(`Created:  ${snap.createdAt}`);
-        if (snap.notes) {
-          console.log(`Notes:    ${snap.notes}`);
-        }
-        console.log(
-          `Host:     ${snap.sample.hostname} (${snap.sample.platform}/${snap.sample.arch})`,
-        );
-        console.log(`Uptime:   ${snap.sample.uptimeSeconds}s`);
-        console.log(
-          `CPU:      ${snap.sample.cpu.usagePercent}% (${snap.sample.cpu.coreCount} cores, load ${snap.sample.cpu.loadAvg.join(', ')})`,
-        );
-        console.log(
-          `Memory:   ${snap.sample.memory.usedPercent}% (${formatBytes(snap.sample.memory.usedBytes)} / ${formatBytes(snap.sample.memory.totalBytes)})`,
-        );
-        if (snap.sample.processes.length > 0) {
-          console.log('Top Processes (by memory):');
-          for (const proc of snap.sample.processes.slice(0, 5)) {
-            console.log(`  - PID ${proc.pid}: ${proc.name} (${formatBytes(proc.memoryBytes ?? 0)})`);
-          }
-        }
-      } finally {
-        storage.close();
-      }
-    });
-    
   const rulesCmd = program.command('rules').description('Evaluate threshold rules');
 
   rulesCmd
