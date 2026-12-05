@@ -46,6 +46,10 @@ export function computeSnapshotDiff(base: Snapshot, target: Snapshot): SnapshotD
     (target.sample.memory.usedPercent - base.sample.memory.usedPercent).toFixed(2),
   );
   const uptimeDeltaSeconds = target.sample.uptimeSeconds - base.sample.uptimeSeconds;
+  const diskUsedPercentDelta =
+    base.sample.disk && target.sample.disk
+      ? Number((target.sample.disk.usedPercent - base.sample.disk.usedPercent).toFixed(2))
+      : undefined;
 
   return {
     baseName: base.name,
@@ -56,6 +60,7 @@ export function computeSnapshotDiff(base: Snapshot, target: Snapshot): SnapshotD
     memoryUsedBytesDelta,
     memoryUsedPercentDelta,
     uptimeDeltaSeconds,
+    ...(diskUsedPercentDelta !== undefined ? { diskUsedPercentDelta } : {}),
   };
 }
 

@@ -52,6 +52,7 @@ export interface SnapshotDiff {
   memoryUsedBytesDelta: number;
   memoryUsedPercentDelta: number;
   uptimeDeltaSeconds: number;
+  diskUsedPercentDelta?: number;
 }
 
 export interface RuleDefinition {
