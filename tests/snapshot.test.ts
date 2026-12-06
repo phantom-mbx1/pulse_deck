@@ -124,3 +124,46 @@ describe('v0.3.0 snapshot disk delta and init command', () => {
     }
   });
 });
+describe('DEFAULT_RULES disk-high initialization', () => {
+  it('creates config.json with default disk.usedPercent rule in a fresh --data-dir', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { execFileSync } = await import('node:child_process');
+
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pulsedeck-disk-rule-'));
+    try {
+      const cliEntry = path.resolve('dist/cli/index.js');
+      execFileSync(process.execPath, [cliEntry, '--data-dir', tempDir, 'init'], {
+        stdio: 'pipe',
+      });
+
+      const cfgPath = path.join(tempDir, 'config.json');
+      expect(fs.existsSync(cfgPath)).toBe(true);
+
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as {
+        rules?: Array<{
+          id: string;
+          metric: string;
+          operator: string;
+          warn: number;
+          critical: number;
+          enabled: boolean;
+        }>;
+      };
+
+      const diskRule = parsed.rules?.find((r) => r.id === 'disk-high');
+      expect(diskRule).toBeDefined();
+      expect(diskRule).toMatchObject({
+        id: 'disk-high',
+        metric: 'disk.usedPercent',
+        operator: 'gte',
+        warn: 80,
+        critical: 90,
+        enabled: true,
+      });
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
