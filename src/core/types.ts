@@ -58,7 +58,8 @@ export interface SnapshotDiff {
 export interface RuleDefinition {
   id: string;
   name: string;
-  metric: 'cpu.usagePercent' | 'memory.usedPercent';
+  metric: 'cpu.usagePercent' | 'memory.usedPercent'
+  | 'disk.usedPercent';
   operator: RuleOperator;
   warn: number;
   critical: number;

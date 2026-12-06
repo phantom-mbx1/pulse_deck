@@ -12,6 +12,8 @@ function getMetricValue(sample: TelemetrySample, metric: RuleDefinition['metric'
       return sample.cpu.usagePercent;
     case 'memory.usedPercent':
       return sample.memory.usedPercent;
+    case 'disk.usedPercent':
+      return sample.disk?.usedPercent ?? 0;
   }
 }
 
