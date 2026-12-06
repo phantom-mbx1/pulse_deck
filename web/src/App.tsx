@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface TelemetrySample {
   id: string;
@@ -35,6 +35,8 @@ export function App() {
   const [history, setHistory] = useState<TelemetrySample[]>([]);
   const [rules, setRules] = useState<RuleEvaluationResult[]>([]);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
+  const [baseSnapId, setBaseSnapId] = useState<string>('');
+  const [targetSnapId, setTargetSnapId] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
 
   async function refreshAll() {
@@ -59,6 +61,10 @@ export function App() {
       setHistory(historyData.samples);
       setRules(rulesData.evaluations);
       setSnapshots(snapsData.snapshots);
+      if (snapsData.snapshots.length >= 2) {
+        setBaseSnapId((prev) => prev || snapsData.snapshots[snapsData.snapshots.length - 2].id);
+        setTargetSnapId((prev) => prev || snapsData.snapshots[snapsData.snapshots.length - 1].id);
+      }
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error');
@@ -202,6 +208,57 @@ export function App() {
           )}
         </div>
       </div>
+      <div className="card section">
+        <h2>Snapshot Diff Inspector</h2>
+        {snapshots.length < 2 ? (
+          <div className="muted">Capture at least two snapshots to compare deltas.</div>
+        ) : (
+          <>
+            <div className="diff-controls">
+              <label className="muted">
+                Base:{' '}
+                <select value={baseSnapId} onChange={(e) => setBaseSnapId(e.target.value)}>
+                  {snapshots.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.createdAt})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="muted">
+                Target:{' '}
+                <select value={targetSnapId} onChange={(e) => setTargetSnapId(e.target.value)}>
+                  {snapshots.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.createdAt})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {(() => {
+              const baseSnap = snapshots.find((s) => s.id === baseSnapId);
+              const targetSnap = snapshots.find((s) => s.id === targetSnapId);
+              if (!baseSnap || !targetSnap) return null;
+              const cpuDelta = Number((targetSnap.sample.cpu.usagePercent - baseSnap.sample.cpu.usagePercent).toFixed(2));
+              const memDelta = Number((targetSnap.sample.memory.usedPercent - baseSnap.sample.memory.usedPercent).toFixed(2));
+              const diskDelta =
+                baseSnap.sample.disk && targetSnap.sample.disk
+                  ? Number((targetSnap.sample.disk.usedPercent - baseSnap.sample.disk.usedPercent).toFixed(2))
+                  : null;
+              const fmt = (n: number) => `${n >= 0 ? '+' : ''}${n}%`;
+              return (
+                <div className="diff-metrics">
+                  <div><strong>CPU Delta:</strong> {fmt(cpuDelta)}</div>
+                  <div><strong>Memory Delta:</strong> {fmt(memDelta)}</div>
+                  <div><strong>Disk Delta:</strong> {diskDelta !== null ? fmt(diskDelta) : 'N/A'}</div>
+                </div>
+              );
+            })()}
+          </>
+        )}
+      </div>
+
     </div>
   );
 }

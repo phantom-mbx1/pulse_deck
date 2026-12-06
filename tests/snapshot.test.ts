@@ -44,3 +44,83 @@ describe('snapshot helpers', () => {
     expect(md).toContain('| Memory Used (%) | +20% |');
   });
 });
+
+describe('v0.3.0 snapshot disk delta and init command', () => {
+  it('computes diskUsedPercentDelta when both snapshots have disk telemetry', () => {
+    const baseSnap = createSnapshotRecord('base-disk', {
+      id: 's1',
+      timestamp: '2026-12-05T10:00:00.000Z',
+      hostname: 'host-a',
+      platform: 'linux',
+      arch: 'x64',
+      uptimeSeconds: 100,
+      cpu: { usagePercent: 20, coreCount: 4, loadAvg: [0.1, 0.1, 0.1] },
+      memory: { usedPercent: 50, usedBytes: 4 * 1024 ** 3, totalBytes: 8 * 1024 ** 3 },
+      disk: { mountPath: '/', usedPercent: 40, usedBytes: 40 * 1024 ** 3, totalBytes: 100 * 1024 ** 3 },
+      processes: [],
+    });
+
+    const targetSnap = createSnapshotRecord('target-disk', {
+      id: 's2',
+      timestamp: '2026-12-05T10:05:00.000Z',
+      hostname: 'host-a',
+      platform: 'linux',
+      arch: 'x64',
+      uptimeSeconds: 400,
+      cpu: { usagePercent: 35, coreCount: 4, loadAvg: [0.2, 0.2, 0.1] },
+      memory: { usedPercent: 60, usedBytes: 4800 * 1024 ** 2, totalBytes: 8 * 1024 ** 3 },
+      disk: { mountPath: '/', usedPercent: 45.5, usedBytes: 45.5 * 1024 ** 3, totalBytes: 100 * 1024 ** 3 },
+      processes: [],
+    });
+
+    const diff = computeSnapshotDiff(baseSnap, targetSnap);
+    expect(diff.diskUsedPercentDelta).toBe(5.5);
+  });
+
+  it('omits diskUsedPercentDelta when disk telemetry is unavailable', () => {
+    const baseSnap = createSnapshotRecord('base-nodisk', {
+      id: 's3',
+      timestamp: '2026-12-05T10:00:00.000Z',
+      hostname: 'host-a',
+      platform: 'linux',
+      arch: 'x64',
+      uptimeSeconds: 100,
+      cpu: { usagePercent: 20, coreCount: 4, loadAvg: [0.1, 0.1, 0.1] },
+      memory: { usedPercent: 50, usedBytes: 4 * 1024 ** 3, totalBytes: 8 * 1024 ** 3 },
+      processes: [],
+    });
+
+    const targetSnap = createSnapshotRecord('target-nodisk', {
+      id: 's4',
+      timestamp: '2026-12-05T10:05:00.000Z',
+      hostname: 'host-a',
+      platform: 'linux',
+      arch: 'x64',
+      uptimeSeconds: 200,
+      cpu: { usagePercent: 25, coreCount: 4, loadAvg: [0.1, 0.1, 0.1] },
+      memory: { usedPercent: 52, usedBytes: 4200 * 1024 ** 2, totalBytes: 8 * 1024 ** 3 },
+      processes: [],
+    });
+
+    const diff = computeSnapshotDiff(baseSnap, targetSnap);
+    expect(diff.diskUsedPercentDelta).toBeUndefined();
+  });
+
+  it('initializes config.json and data directory via CLI init with --data-dir', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { execFileSync } = await import('node:child_process');
+
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pulsedeck-init-'));
+    try {
+      const cliEntry = path.resolve('dist/cli/index.js');
+      execFileSync(process.execPath, [cliEntry, '--data-dir', tempDir, 'init'], {
+        stdio: 'pipe',
+      });
+      expect(fs.existsSync(path.join(tempDir, 'config.json'))).toBe(true);
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
