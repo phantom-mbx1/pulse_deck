@@ -61,3 +61,54 @@ describe('rules evaluator', () => {
     expect(() => applyRuleOverrides(rules, { warn: 95, critical: 50 })).toThrow();
   });
 });
+
+describe('disk.usedPercent threshold rule', () => {
+  it('evaluates disk usage against warn and critical thresholds', () => {
+    const sample = {
+      id: 'disk-test-1',
+      timestamp: '2026-12-06T08:00:00.000Z',
+      hostname: 'test-host',
+      platform: 'linux' as const,
+      arch: 'x64',
+      uptimeSeconds: 500,
+      cpu: { usagePercent: 15, coreCount: 4, loadAvg: [0.2, 0.2, 0.1] },
+      memory: { totalBytes: 8000, usedBytes: 4000, freeBytes: 4000, usedPercent: 50 },
+      disk: {
+        mountPath: '/',
+        totalBytes: 100000,
+        usedBytes: 85000,
+        freeBytes: 15000,
+        usedPercent: 85,
+      },
+      processes: [],
+    };
+
+    const warnResult = evaluateRule(
+      {
+        id: 'disk-warn',
+        name: 'Root Disk',
+        metric: 'disk.usedPercent',
+        operator: 'gte',
+        warn: 80,
+        critical: 90,
+        enabled: true,
+      },
+      sample,
+    );
+    expect(warnResult.status).toBe('warn');
+
+    const critResult = evaluateRule(
+      {
+        id: 'disk-crit',
+        name: 'Root Disk',
+        metric: 'disk.usedPercent',
+        operator: 'gte',
+        warn: 70,
+        critical: 85,
+        enabled: true,
+      },
+      sample,
+    );
+    expect(critResult.status).toBe('critical');
+  });
+});
