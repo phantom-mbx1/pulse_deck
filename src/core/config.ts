@@ -22,6 +22,15 @@ export const DEFAULT_RULES: RuleDefinition[] = [
     critical: 92,
     enabled: true,
   },
+  {
+    id: 'disk-high',
+    name: 'Disk Utilization',
+    metric: 'disk.usedPercent',
+    operator: 'gte',
+    warn: 80,
+    critical: 90,
+    enabled: true,
+  },
 ];
 
 export function resolveDataDir(customDir?: string): string {
